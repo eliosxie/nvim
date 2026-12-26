@@ -1,70 +1,59 @@
 vim.api.nvim_create_autocmd('TextYankPost', {
-  pattern = '*',
+  desc = 'Highlight yanked text',
   callback = function()
-    vim.highlight.on_yank({ higroup = 'IncSearch', timeout = 400 })
-  end,
-})
-
-vim.api.nvim_create_autocmd('FileType', {
-  pattern = 'c,cpp,lua,go,rs,py,ts,tsx,json,cc,h,jsx,js,css,wxml,wxss',
-  callback = function()
-    vim.cmd('syntax off')
-  end,
-})
-
-vim.api.nvim_create_autocmd('BufReadPre', {
-  pattern = '*.wxml',
-  callback = function()
-    vim.cmd('set filetype=xml')
-  end,
-})
-
-vim.api.nvim_create_autocmd('BufReadPre', {
-  pattern = '*.wxss',
-  callback = function()
-    vim.cmd('set filetype=css')
-  end,
-})
-
-vim.api.nvim_create_autocmd('BufReadPre', {
-  pattern = '*.eslintrc',
-  callback = function()
-    vim.cmd('set filetype=eslintrc')
+    vim.hl.hl_op({ higroup = 'IncSearch', timeout = 400 })
   end,
 })
 
 vim.api.nvim_create_autocmd('BufWritePre', {
+  desc = 'Organize Go imports before formatting',
   pattern = '*.go',
-  callback = function()
-    local params = vim.lsp.util.make_range_params(0, 'utf-8')
-    params.context = { only = { 'source.organizeImports' } }
-    -- buf_request_sync defaults to a 1000ms timeout. Depending on your
-    -- machine and codebase, you may want longer. Add an additional
-    -- argument after params if you find that you have to write the file
-    -- twice for changes to be saved.
-    -- E.g., vim.lsp.buf_request_sync(0, "textDocument/codeAction", params, 3000)
-    local result =
-      vim.lsp.buf_request_sync(0, 'textDocument/codeAction', params)
-    for cid, res in pairs(result or {}) do
-      for _, r in pairs(res.result or {}) do
-        if r.edit then
-          local enc = (vim.lsp.get_client_by_id(cid) or {}).offset_encoding
-            or 'utf-8'
-          vim.lsp.util.apply_workspace_edit(r.edit, enc)
-        end
+  callback = function(event)
+    local client = vim.lsp.get_clients({ bufnr = event.buf, name = 'gopls' })[1]
+    if not client then
+      return
+    end
+
+    local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+    params.context = { diagnostics = {}, only = { 'source.organizeImports' } }
+    local response =
+      client:request_sync('textDocument/codeAction', params, 1000, event.buf)
+    for _, action in ipairs(response and response.result or {}) do
+      if action.edit then
+        vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
       end
     end
   end,
 })
 
-vim.api.nvim_create_autocmd('CmdLineEnter', {
-  callback = function()
-    vim.cmd('set winborder=none')
-  end,
-})
-
-vim.api.nvim_create_autocmd('CmdLineLeave', {
-  callback = function()
-    vim.cmd('set winborder=rounded')
+vim.api.nvim_create_autocmd('BufWritePre', {
+  desc = 'Apply lint fixes before formatting',
+  pattern = {
+    '*.js',
+    '*.jsx',
+    '*.ts',
+    '*.tsx',
+    '*.mjs',
+    '*.cjs',
+    '*.mts',
+    '*.cts',
+    '*.vue',
+    '*.astro',
+    '*.svelte',
+  },
+  callback = function(event)
+    local ox = vim.lsp.get_clients({ bufnr = event.buf, name = 'oxlint' })[1]
+    if ox then
+      -- Wait for fixes before Conform reads the buffer.
+      ox:request_sync('workspace/executeCommand', {
+        command = 'oxc.fixAll',
+        arguments = { { uri = vim.uri.from_buf(event.buf) } },
+      }, 1500, event.buf)
+    elseif
+      vim.fn.exists(':LspEslintFixAll') == 2
+      and #vim.lsp.get_clients({ bufnr = event.buf, name = 'eslint' }) > 0
+    then
+      vim.cmd.LspEslintFixAll()
+    end
   end,
 })

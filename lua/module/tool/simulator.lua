@@ -1,7 +1,8 @@
 return {
   'dimaportenko/telescope-simulators.nvim',
+  cond = vim.fn.has('mac') == 1,
   lazy = true,
-  event = 'BufReadPre',
+  dependencies = { 'nvim-telescope/telescope.nvim' },
   keys = {
     { '<Leader>fq', '<cmd>Telescope simulators run<cr>' },
   },

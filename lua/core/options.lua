@@ -1,123 +1,104 @@
-local global = require('core.global')
-
-local load_options = function()
-  vim.opt.termguicolors = true
-  vim.opt.mouse = ''
-  vim.opt.errorbells = true
-  vim.opt.visualbell = true
-  vim.opt.hidden = true
-  vim.opt.fileformats = 'unix,mac,dos'
-  vim.opt.magic = true
-  vim.opt.virtualedit = 'block'
-  vim.opt.encoding = 'utf-8'
-  vim.opt.viewoptions = 'folds,cursor,curdir,slash,unix'
-  vim.opt.sessionoptions = 'curdir,help,tabpages,winsize'
-  vim.opt.clipboard = 'unnamedplus'
-  vim.opt.wildignorecase = true
-  vim.opt.wildignore =
-    '.git,.hg,.svn,*.pyc,*.o,*.out,*.jpg,*.jpeg,*.png,*.gif,*.zip,**/tmp/**,*.DS_Store,**/node_modules/**,**/bower_modules/**'
-  vim.opt.backup = false
-  vim.opt.writebackup = false
-  vim.opt.swapfile = false
-  vim.opt.directory = global.cache_dir .. 'swag/'
-  vim.opt.undodir = global.cache_dir .. 'undo/'
-  vim.opt.backupdir = global.cache_dir .. 'backup/'
-  vim.opt.viewdir = global.cache_dir .. 'view/'
-  vim.opt.spellfile = global.cache_dir .. 'spell/en.uft-8.add'
-  vim.opt.history = 2000
-  vim.opt.shada = "!,'300,<50,@100,s10,h"
-  vim.opt.backupskip =
-    '/tmp/*,$TMPDIR/*,$TMP/*,$TEMP/*,*/shm/*,/private/var/*,.vault.vim'
-  vim.opt.smarttab = true
-  vim.opt.shiftround = true
-  vim.opt.timeout = true
-  vim.opt.ttimeout = true
-  vim.opt.timeoutlen = 500
-  vim.opt.ttimeoutlen = 10
-  vim.opt.updatetime = 100
-  vim.opt.redrawtime = 1500
-  vim.opt.ignorecase = true
-  vim.opt.smartcase = true
-  vim.opt.infercase = true
-  vim.opt.incsearch = true
-  vim.opt.wrapscan = true
-  vim.opt.complete = '.,w,b,k'
-  vim.opt.inccommand = 'nosplit'
-  vim.opt.grepformat = '%f:%l:%c:%m'
-  vim.opt.grepprg = 'rg --hidden --vimgrep --smart-case --'
-  vim.opt.breakat = [[\ \	;:,!?]]
-  vim.opt.startofline = false
-  vim.opt.whichwrap = 'h,l,<,>,[,],~'
-  vim.opt.splitbelow = true
-  vim.opt.splitright = true
-  vim.opt.switchbuf = 'useopen'
-  vim.opt.backspace = 'indent,eol,start'
-  vim.opt.diffopt = 'filler,iwhite,internal,algorithm:patience'
-  vim.opt.completeopt = 'menu,menuone,noselect'
-  vim.opt.jumpoptions = 'stack'
-  vim.opt.showmode = false
-  vim.opt.shortmess = 'aoOTIcF'
-  vim.opt.scrolloff = 2
-  vim.opt.sidescrolloff = 5
-  vim.opt.foldlevelstart = 99
-  vim.opt.ruler = false
-  vim.opt.list = true
-  vim.opt.showtabline = 2
-  vim.opt.winwidth = 30
-  vim.opt.winminwidth = 10
-  vim.opt.pumheight = 15
-  vim.opt.helpheight = 12
-  vim.opt.previewheight = 12
-  vim.opt.showcmd = false
-  vim.opt.relativenumber = true
-  vim.opt.cursorline = true
-  --vim.opt.colorcolumn = '80'
-
-  -- just for nightly
-  vim.opt.cmdheight = 1
-  vim.opt.cmdwinheight = 5
-  vim.opt.equalalways = false
-  vim.opt.laststatus = 2
-  vim.opt.display = 'lastline'
-  vim.opt.showbreak = '↳  '
-  vim.opt.listchars = 'tab:»·,nbsp:+,trail:·,extends:→,precedes:←'
-  vim.opt.pumblend = 10
-  vim.opt.winblend = 10
-  vim.opt.winborder = 'rounded'
-
-  vim.opt.undofile = true
-  vim.opt.synmaxcol = 2500
-  vim.opt.formatoptions = '1jcrql'
-  vim.opt.textwidth = 80
-  vim.opt.expandtab = true
-  vim.opt.autoindent = true
-  vim.opt.tabstop = 2
-  vim.opt.shiftwidth = 2
-  vim.opt.softtabstop = -1
-  vim.opt.breakindentopt = 'shift:2,min:20'
-  vim.opt.wrap = false
-  vim.opt.linebreak = true
-  vim.opt.number = true
-  vim.opt.foldenable = true
-  vim.opt.signcolumn = 'yes'
-  vim.opt.conceallevel = 0
-  vim.opt.concealcursor = 'niv'
-  if vim.loop.os_uname().sysname == 'Darwin' then
-    vim.g.clipboard = {
-      name = 'macOS-clipboard',
-      copy = {
-        ['+'] = 'pbcopy',
-        ['*'] = 'pbcopy',
-      },
-      paste = {
-        ['+'] = 'pbpaste',
-        ['*'] = 'pbpaste',
-      },
-      cache_enabled = 0,
-    }
-    vim.g.python_host_prog = '/usr/bin/python'
-    vim.g.python3_host_prog = '/usr/local/bin/python3'
-  end
+local opt = vim.opt
+local cache = vim.fn.stdpath('cache') .. '/'
+for _, name in ipairs({ 'backup', 'swap', 'undo', 'view', 'spell' }) do
+  vim.fn.mkdir(cache .. name, 'p')
 end
 
-load_options()
+-- Keep the existing undo history and store temporary files outside projects.
+opt.swapfile = false
+opt.undofile = true
+opt.directory = cache .. 'swap//'
+opt.undodir = cache .. 'undo//'
+opt.backupdir = cache .. 'backup//'
+opt.viewdir = cache .. 'view/'
+opt.spellfile = cache .. 'spell/en.utf-8.add'
+opt.backupskip:append('.vault.vim')
+opt.shada = "!,'300,<50,@100,s10,h,r/tmp/,r/private/"
+opt.viewoptions = 'folds,cursor,curdir,slash,unix'
+opt.sessionoptions = 'curdir,help,tabpages,winsize'
+opt.fileformats = 'unix,dos,mac'
+
+-- Editing defaults. Filetype plugins and EditorConfig can override them.
+opt.mouse = ''
+opt.visualbell = true
+opt.virtualedit = 'block'
+if #vim.api.nvim_list_uis() > 0 then
+  opt.clipboard = 'unnamedplus'
+end
+opt.expandtab = true
+opt.tabstop = 2
+opt.shiftwidth = 2
+opt.softtabstop = -1
+opt.shiftround = true
+opt.formatoptions = '1jcrql'
+opt.textwidth = 80
+opt.timeoutlen = 500
+opt.ttimeoutlen = 10
+opt.updatetime = 250
+opt.startofline = false
+opt.whichwrap = 'h,l,<,>,[,],~'
+opt.jumpoptions = 'stack,clean'
+opt.splitbelow = true
+opt.splitright = true
+opt.switchbuf = 'useopen'
+opt.equalalways = false
+opt.diffopt:append({ 'iwhite', 'algorithm:patience' })
+
+-- Search and completion
+opt.ignorecase = true
+opt.smartcase = true
+opt.infercase = true
+opt.wildignorecase = true
+opt.wildignore = {
+  '.git',
+  '.hg',
+  '.svn',
+  '*.pyc',
+  '*.o',
+  '*.out',
+  '*.jpg',
+  '*.jpeg',
+  '*.png',
+  '*.gif',
+  '*.zip',
+  '*.DS_Store',
+  '**/node_modules/**',
+  '**/bower_modules/**',
+}
+if vim.fn.executable('rg') == 1 then
+  opt.grepformat = '%f:%l:%c:%m'
+  opt.grepprg = 'rg --hidden --glob=!.git --vimgrep --smart-case --'
+end
+opt.completeopt = 'menu,menuone,noselect'
+opt.pumheight = 15
+
+-- Windows and display
+opt.termguicolors = true
+opt.showmode = false
+opt.showcmd = false
+opt.ruler = false
+opt.shortmess:append('aIc')
+opt.scrolloff = 2
+opt.sidescrolloff = 5
+opt.foldlevelstart = 99
+opt.list = true
+opt.listchars = 'tab:»·,nbsp:+,trail:·,extends:→,precedes:←'
+opt.showtabline = 2
+opt.winwidth = 30
+opt.winminwidth = 10
+opt.helpheight = 12
+opt.cmdwinheight = 5
+opt.laststatus = 2
+opt.number = true
+opt.relativenumber = true
+opt.cursorline = true
+opt.signcolumn = 'yes'
+opt.pumblend = 10
+opt.winblend = 10
+opt.winborder = 'rounded'
+opt.synmaxcol = 2500
+opt.wrap = false
+opt.linebreak = true
+opt.showbreak = '↳  '
+opt.breakindentopt = 'shift:2,min:20'
+opt.concealcursor = 'niv'

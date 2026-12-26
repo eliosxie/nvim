@@ -1,9 +1,8 @@
 return {
   'nvim-telescope/telescope.nvim',
-  lazy = true,
+  cmd = 'Telescope',
   dependencies = {
     { 'nvim-lua/plenary.nvim', lazy = true },
-    { 'nvim-lua/popup.nvim', lazy = true },
     { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make', lazy = true },
   },
   keys = {
@@ -31,7 +30,7 @@ return {
           case_mode = 'smart_case',
         },
       },
-      require('telescope').load_extension('fzf'),
     })
+    require('telescope').load_extension('fzf')
   end,
 }

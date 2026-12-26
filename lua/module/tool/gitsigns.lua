@@ -6,6 +6,10 @@ return {
     { 'J', '<cmd>Gitsigns blame_line<cr>' },
   },
   config = function()
-    require('gitsigns').setup({})
+    require('gitsigns').setup({
+      on_attach = function(buf)
+        return vim.bo[buf].filetype ~= 'bigfile'
+      end,
+    })
   end,
 }

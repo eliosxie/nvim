@@ -1,5 +1,6 @@
 return {
   'MeanderingProgrammer/render-markdown.nvim',
+  ft = { 'markdown', 'markdown.mdx' },
   dependencies = {
     'nvim-treesitter/nvim-treesitter',
     'nvim-tree/nvim-web-devicons',
@@ -8,25 +9,21 @@ return {
   ---@type render.md.UserConfig
   opts = {
     completions = { lsp = { enabled = true } }, -- enable completion for markdown files
-  },
-  config = function()
-    require('render-markdown').setup({
-      code = {
-        style = 'language',
-        language_border = '',
-        language_icon = false,
-      },
-      heading = { backgrounds = {} },
-      overrides = {
-        buftype = {
-          nofile = {
-            anti_conceal = { enabled = false },
-          },
-        },
-        preview = {
+    code = {
+      style = 'language',
+      language_border = '',
+      language_icon = false,
+    },
+    heading = { backgrounds = {} },
+    overrides = {
+      buftype = {
+        nofile = {
           anti_conceal = { enabled = false },
         },
       },
-    })
-  end,
+      preview = {
+        anti_conceal = { enabled = false },
+      },
+    },
+  },
 }

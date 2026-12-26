@@ -1,43 +1,10 @@
 return {
   'neovim/nvim-lspconfig',
-  lazy = true,
-  event = 'BufEnter',
-  ft = {
-    'go',
-    'lua',
-    'rust',
-    'c',
-    'cpp',
-    'sh',
-    'javascript',
-    'javascriptreact',
-    'typescript',
-    'typescriptreact',
-    'json',
-    'jsonc',
-    'css',
-    'html',
-    'swift',
-    'python',
-    'java',
-    'xml',
-    'markdown',
-    'astro',
-  },
-  dependencies = {
-    { 'hrsh7th/cmp-nvim-lsp' },
-    { 'mfussenegger/nvim-jdtls' },
-  },
+  -- Load on the first filetype other than bigfile.
+  event = { { event = 'FileType', pattern = [[\(bigfile$\)\@!*]] } },
+  dependencies = { 'saghen/blink.cmp' },
   config = function()
-    local capabilities = vim.lsp.protocol.make_client_capabilities()
-    local on_attach = function(client)
-      client.server_capabilities.documentFormattingProvider = false
-      client.server_capabilities.documentRangeFormattingProvider = false
-    end
-    capabilities = require('cmp_nvim_lsp').default_capabilities(capabilities)
-    capabilities.textDocument.completion.completionItem.snippetSupport = true
     vim.diagnostic.config({
-      -- signs = true,
       signs = {
         text = {
           [vim.diagnostic.severity.ERROR] = ' ',
@@ -54,12 +21,7 @@ return {
       },
     })
 
-    -- backend
     vim.lsp.config('gopls', {
-      cmd = { 'gopls', '--remote=auto' },
-      filetypes = { 'go' },
-      capabilities = capabilities,
-      on_attach = on_attach,
       settings = {
         gopls = {
           usePlaceholders = true,
@@ -67,35 +29,21 @@ return {
         },
       },
     })
-    vim.lsp.enable('gopls')
 
     vim.lsp.config('lua_ls', {
-      on_attach = on_attach,
-      filetypes = { 'lua' },
       settings = {
         Lua = {
-          diagnostics = {
-            enable = true,
-          },
           runtime = { version = 'LuaJIT' },
           workspace = {
-            library = vim.api.nvim_get_runtime_file('', true),
+            checkThirdParty = false,
+            library = { vim.env.VIMRUNTIME },
           },
-          telemetry = {
-            enable = false,
-          },
+          telemetry = { enable = false },
         },
       },
     })
-    vim.lsp.enable('lua_ls')
 
     vim.lsp.config('rust_analyzer', {
-      capabilities = capabilities,
-      on_attach = on_attach,
-      root_markers = { 'Cargo.toml', '.git' },
-      filetypes = { 'rust' },
-      single_file_support = true,
-      cmd = { 'rust-analyzer' },
       settings = {
         ['rust-analyzer'] = {
           reportMissingImports = true,
@@ -106,7 +54,7 @@ return {
             prefix = 'self',
           },
           cargo = {
-            allFeatures = true,
+            features = 'all',
             buildScripts = {
               enable = true,
             },
@@ -121,183 +69,188 @@ return {
           },
         },
       },
-      before_init = function(init_params, config)
-        if config.settings and config.settings['rust-analyzer'] then
-          init_params.initializationOptions = config.settings['rust-analyzer']
-        end
-      end,
-    })
-    vim.lsp.enable('rust_analyzer')
-
-    vim.lsp.config('pyright', {
-      filetypes = { 'python' },
-    })
-    vim.lsp.enable('pyright')
-
-    -- java
-    vim.api.nvim_create_autocmd('FileType', {
-      pattern = 'java',
-      callback = function()
-        local config = {
-          cmd = { 'jdtls' },
-          root_dir = vim.fs.dirname(
-            vim.fs.find(
-              { 'gradlew', '.git', 'mvnw', 'pom.xml' },
-              { upward = true }
-            )[1]
-          ),
-        }
-        require('jdtls').start_or_attach(config)
-      end,
     })
 
-    local ccapabilities = vim.lsp.protocol.make_client_capabilities()
-    ccapabilities.offsetEncoding = { 'utf-16' }
     vim.lsp.config('clangd', {
-      filetypes = { 'c', 'cpp', 'objc', 'objcpp', 'cuda' },
-      on_attach = on_attach,
-      capabilities = ccapabilities,
       cmd = {
         'clangd',
         '--background-index',
-        '--suggest-missing-includes',
         '--clang-tidy',
         '--header-insertion=iwyu',
       },
     })
-    vim.lsp.enable('clangd')
 
-    -- frontend
-    local vue_plugin = {
-      name = '@vue/typescript-plugin',
-      location = '/usr/local/bin/vue-language-server',
-      languages = { 'vue' },
-      configNamespace = 'typescript',
-    }
-    local function get_astro_plugin_path()
-      local root = vim.fs.root(
-        0,
-        { '.git', 'package.json', 'astro.config.mjs' }
-      ) or vim.fn.getcwd() -- fallback 到 cwd
-
-      return root .. '/node_modules/@astrojs/ts-plugin'
-    end
-    local astro_plugin = {
-      name = '@astrojs/ts-plugin',
-      location = get_astro_plugin_path(),
-      languages = { 'astro' },
-      configNamespace = 'typescript',
-    }
-    local tsserver_filetypes = {
-      'typescript',
-      'javascript',
-      'javascriptreact',
-      'typescriptreact',
-      'vue',
-      'astro',
-    }
     vim.lsp.config('vtsls', {
-      settings = {
-        vtsls = {
-          tsserver = {
-            globalPlugins = {
-              vue_plugin,
-              astro_plugin,
-            },
-          },
-        },
+      -- VS Code context keys have no effect in Neovim.
+      commands = { setContext = function() end },
+      filetypes = {
+        'typescript',
+        'javascript',
+        'javascriptreact',
+        'typescriptreact',
+        'vue',
+        'astro',
       },
-      filetypes = tsserver_filetypes,
+      before_init = function(_, config)
+        local root = config.root_dir or vim.fn.getcwd()
+        local vue = vim.uv.fs_realpath(vim.fn.exepath('vue-language-server'))
+        local plugins = {
+          {
+            name = '@vue/typescript-plugin',
+            location = vue and vim.fs.dirname(vim.fs.dirname(vue)) or root,
+            languages = { 'vue' },
+            configNamespace = 'typescript',
+            enableForWorkspaceTypeScriptVersions = true,
+          },
+          {
+            name = '@astrojs/ts-plugin',
+            location = vim.fs.joinpath(root, 'node_modules/@astrojs/ts-plugin'),
+            languages = { 'astro' },
+            configNamespace = 'typescript',
+          },
+        }
+        config.settings = vim.tbl_deep_extend('force', config.settings or {}, {
+          vtsls = { tsserver = { globalPlugins = plugins } },
+        })
+      end,
     })
-    vim.lsp.config('vue_ls', {
-      on_init = function(client)
-        client.handlers['tsserver/request'] = function(_, result, context)
-          local ts_clients =
-            vim.lsp.get_clients({ bufnr = context.bufnr, name = 'ts_ls' })
-          local vtsls_clients =
-            vim.lsp.get_clients({ bufnr = context.bufnr, name = 'vtsls' })
-          local clients = {}
 
-          vim.list_extend(clients, ts_clients)
-          vim.list_extend(clients, vtsls_clients)
+    -- Prefer project-local tools, including those hoisted to a workspace.
+    local function node_root(buf, bin)
+      local dir = vim.fs.root(buf, 'node_modules/.bin/' .. bin)
+      if dir and vim.fn.executable(dir .. '/' .. bin) == 1 then
+        return vim.fs.dirname(vim.fs.dirname(dir))
+      end
+    end
 
-          if #clients == 0 then
-            vim.notify(
-              'Could not find `vtsls` or `ts_ls` lsp client, `vue_ls` would not work without it.',
-              vim.log.levels.ERROR
-            )
-            return
-          end
-          local ts_client = clients[1]
+    local oxlint_root = vim.lsp.config.oxlint.root_dir
+    local eslint_root = vim.lsp.config.eslint.root_dir
+    local function ox_project(buf)
+      local root
+      oxlint_root(buf, function(dir)
+        root = dir
+      end)
+      if not root then
+        return
+      end
+      return node_root(buf, 'oxlint')
+        or node_root(buf, 'vp')
+        or (vim.fn.executable('oxlint') == 1 and root or nil)
+    end
 
-          local param = unpack(result)
-          local id, command, payload = unpack(param)
-          ts_client:exec_cmd({
-            title = 'vue_request_forward', -- You can give title anything as it's used to represent a command in the UI, `:h Client:exec_cmd`
-            command = 'typescript.tsserverRequest',
-            arguments = {
-              command,
-              payload,
-            },
-          }, { bufnr = context.bufnr }, function(_, r)
-            local response = r and r.body
-            -- TODO: handle error or response nil here, e.g. logging
-            -- NOTE: Do NOT return if there's an error or no response, just return nil back to the vue_ls to prevent memory leak
-            local response_data = { { id, response } }
-
-            ---@diagnostic disable-next-line: param-type-mismatch
-            client:notify('tsserver/response', response_data)
-          end)
+    vim.lsp.config('oxlint', {
+      root_dir = function(buf, on_dir)
+        local root = ox_project(buf)
+        if root then
+          on_dir(root)
         end
       end,
     })
-    vim.lsp.enable({ 'vtsls', 'vue_ls' })
 
     vim.lsp.config('eslint', {
-      capabilities = capabilities,
-      on_attach = function(client, buffer)
-        vim.api.nvim_create_autocmd('BufWritePre', {
-          buffer = buffer,
-          callback = function(event)
-            local namespace = vim.lsp.diagnostic.get_namespace(client.id, true)
-            local diagnostics =
-              vim.diagnostic.get(event.buf, { namespace = namespace })
-            local eslint = function(formatter)
-              return formatter.name == 'eslint'
-            end
-            if #diagnostics > 0 then
-              vim.lsp.buf.format({ async = false, filter = eslint })
-            end
-          end,
-        })
+      root_dir = function(buf, on_dir)
+        if ox_project(buf) then
+          return
+        end
+        eslint_root(buf, function(root)
+          local dir = node_root(buf, 'vscode-eslint-language-server')
+          if dir or vim.fn.executable('vscode-eslint-language-server') == 1 then
+            on_dir(dir or root)
+          end
+        end)
       end,
       settings = {
-        format = { enable = true },
+        format = false,
         workingDirectory = { mode = 'auto' },
-        codeActionOnSave = { enable = true, mode = 'problems' },
       },
     })
-    vim.lsp.enable('eslint')
-
-    vim.lsp.enable('jsonls')
-
-    vim.lsp.enable('cssls')
-
-    vim.lsp.enable('html')
-
-    vim.lsp.enable('lemminx')
-
     vim.lsp.config('sourcekit', {
       capabilities = {
-        workspace = {
-          didChangeWatchedFiles = {
-            dynamicRegistration = true,
-          },
-        },
+        workspace = { didChangeWatchedFiles = { dynamicRegistration = true } },
       },
     })
-    vim.lsp.enable('sourcekit')
 
-    --vim.lsp.enable('markdown_oxide')
+    local servers = {
+      'gopls',
+      'lua_ls',
+      'rust_analyzer',
+      'clangd',
+      'jdtls',
+      'pyright',
+      'ruff',
+      'phpantom_lsp',
+      'sourcekit',
+      'bashls',
+      'vtsls',
+      'vue_ls',
+      'lemminx',
+      'taplo',
+      'buf_ls',
+      'graphql',
+      'yang_lsp',
+      'marksman',
+      'sqls',
+    }
+
+    local node_servers = {
+      astro = 'astro-ls',
+      cssls = 'vscode-css-language-server',
+      html = 'vscode-html-language-server',
+      jsonls = 'vscode-json-language-server',
+      yamlls = 'yaml-language-server',
+    }
+    vim.list_extend(servers, vim.tbl_keys(node_servers))
+    vim.list_extend(servers, { 'oxlint', 'eslint' })
+
+    -- Probe PATH only once per relevant server. A miss can be slow on WSL.
+    local pending = {}
+    for _, name in ipairs(servers) do
+      for _, ft in ipairs(vim.lsp.config[name].filetypes) do
+        pending[ft] = pending[ft] or {}
+        table.insert(pending[ft], name)
+      end
+    end
+
+    local function available(name)
+      local bin = node_servers[name]
+      if bin then
+        if vim.fn.executable(bin) == 0 then
+          vim.lsp.config(name, {
+            root_dir = function(buf, on_dir)
+              local root = node_root(buf, bin)
+              if root then
+                on_dir(root)
+              end
+            end,
+          })
+        end
+        return true
+      end
+      if name == 'jdtls' then
+        return vim.fn.executable('jdtls') == 1
+      end
+      local cmd = vim.lsp.config[name].cmd
+      return type(cmd) == 'function' or vim.fn.executable(cmd[1]) == 1
+    end
+
+    local checked = {}
+    vim.api.nvim_create_autocmd('FileType', {
+      pattern = vim.tbl_keys(pending),
+      callback = function(event)
+        local enable = {}
+        for _, name in ipairs(pending[event.match] or {}) do
+          if not checked[name] then
+            checked[name] = true
+            if available(name) then
+              table.insert(enable, name)
+            end
+          end
+        end
+        pending[event.match] = nil
+        if #enable > 0 then
+          vim.lsp.enable(enable)
+        end
+      end,
+    })
   end,
 }
